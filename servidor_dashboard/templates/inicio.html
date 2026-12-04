@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block titulo %}Inicio{% endblock %}
+{% block encabezado %}Inicio{% endblock %}
+{% block autorecarga %}30{% endblock %}
+
+{% block contenido %}
+<p class="subtitulo">Resumen general del sistema de control de acceso. La puerta se actualiza en vivo; los contadores, cada 30 segundos.</p>
+
+<!-- ===== Puerta en vivo =====
+     Lo rellena el JavaScript de abajo consultando /api/estado cada segundo. -->
+<div class="panel panel-puerta">
+    <div class="puerta-bloque">
+        <span class="tarjeta-titulo">Puerta</span>
+        <span id="puerta-estado" class="estado estado-gris puerta-estado">Sin datos</span>
+        <span id="puerta-quien" class="puerta-quien"></span>
+        <span id="puerta-nota" class="tarjeta-nota">Esperando datos del ESP32...</span>
+    </div>
+
+    <div class="puerta-bloque">
+        <span class="tarjeta-titulo">Último acceso</span>
+        <span id="acceso-nombre" class="puerta-quien">—</span>
+        <span id="acceso-resultado" class="estado estado-gris">Sin lecturas</span>
+        <span id="acceso-nota" class="tarjeta-nota"></span>
+    </div>
+
+    <div class="puerta-bloque">
+        <span class="tarjeta-titulo">Control manual</span>
+        <form method="post" action="{{ url_for('puerta_comando', accion='mantener_abierta') }}"
+              data-confirmar="¿Abrir la puerta y dejarla abierta hasta que presiones «Volver a modo normal»?">
+            <button class="btn btn-primario btn-ancho" type="submit">Abrir y mantener abierta</button>
+        </form>
+        <form method="post" action="{{ url_for('puerta_comando', accion='modo_normal') }}">
+            <button class="btn btn-ancho" type="submit">Volver a modo normal (cerrar)</button>
+        </form>
+        <span class="tarjeta-nota">Para emergencias o evacuación. Mientras esté fija, las tarjetas siguen registrándose.</span>
+    </div>
+</div>
+
+{% if resumen.no_reales %}
+<div class="alerta alerta-demo">
+    Hay {{ resumen.no_reales }} accesos de <strong>demostración o prueba manual</strong>
+    incluidos en los contadores. Bórralos con <code>python datos_demo.py borrar</code>.
+</div>
+{% endif %}
+
+<!-- Variables de ayuda para no repetir condiciones -->
+{% set esp = mqtt.esp32 %}
+{% set esp_en_linea = esp and esp.estado == 'en_linea' %}
+
+<div class="tarjetas">
+    <div class="tarjeta">
+        <span class="tarjeta-titulo">Usuarios registrados</span>
+        <span class="tarjeta-valor">{{ resumen.usuarios }}</span>
+        <span class="tarjeta-nota">{{ resumen.usuarios_activos }} activos</span>
+    </div>
+    <div class="tarjeta">
+        <span class="tarjeta-titulo">Accesos permitidos</span>
+        <span class="tarjeta-valor">{{ resumen.permitidos }}</span>
+        <span class="tarjeta-nota">Total en el historial</span>
+    </div>
+    <div class="tarjeta">
+        <span class="tarjeta-titulo">Accesos denegados</span>
+        <span class="tarjeta-valor">{{ resumen.denegados }}</span>
+        <span class="tarjeta-nota">Total en el historial</span>
+    </div>
+
+    <!-- Estado del ESP32: solo con datos que realmente llegaron por MQTT -->
+    <div class="tarjeta">
+        <span class="tarjeta-titulo">Conexión del ESP32</span>
+        {% if not mqtt.broker_conectado %}
+            <span class="estado estado-gris">Desconocido</span>
+            <span class="tarjeta-nota">El servidor no está conectado al broker MQTT</span>
+        {% elif not esp %}
+            <span class="estado estado-gris">Sin datos</span>
+            <span class="tarjeta-nota">El ESP32 aún no se ha reportado</span>
+        {% elif esp_en_linea %}
+            <span class="estado estado-verde">En línea</span>
+            <span class="tarjeta-nota">Reportado: {{ esp.recibido|fecha_formato }}</span>
+        {% else %}
+            <span class="estado estado-rojo">Desconectado</span>
+            <span class="tarjeta-nota">Desde: {{ esp.recibido|fecha_formato }}</span>
+        {% endif %}
+    </div>
+
+    <div class="tarjeta">
+        <span class="tarjeta-titulo">Sistema de acceso</span>
+        {% if not mqtt.broker_conectado %}
+            <span class="estado estado-rojo">Broker no disponible</span>
+            <span class="tarjeta-nota">Revisa que Mosquitto esté corriendo</span>
+        {% elif esp_en_linea %}
+            <span class="estado estado-verde">Operativo</span>
+            <span class="tarjeta-nota">Servidor y lector conectados</span>
+        {% else %}
+            <span class="estado estado-gris">Esperando lector</span>
+            <span class="tarjeta-nota">Servidor listo; falta el ESP32</span>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Panel de la puerta en vivo: pide /api/estado cada segundo y actualiza
+// los textos sin recargar la página. Se usa textContent (no innerHTML)
+// para que un nombre raro en la base de datos no pueda inyectar HTML.
+// ---------------------------------------------------------------------------
+const ESTADOS_PUERTA = {
+    cerrada:   { texto: "Cerrada",                clase: "estado-gris" },
+    abriendo:  { texto: "Abriendo...",            clase: "estado-azul estado-mov" },
+    abierta:   { texto: "Abierta",                clase: "estado-verde" },
+    cerrando:  { texto: "Cerrando...",            clase: "estado-amarillo estado-mov" },
+    obstruida: { texto: "¡Obstáculo! Reabriendo", clase: "estado-rojo" },
+    detenida:  { texto: "Detenida por obstáculo", clase: "estado-rojo" },
+};
+
+const PERFILES = {
+    paciente:   "paciente: cierre lento, 10 s abierta",
+    enfermeria: "enfermería: cierre lento, 8 s abierta",
+    servicios:  "servicios generales: 7 s abierta",
+    visitante:  "visitante: 6 s abierta",
+    normal:     "normal: 4 s abierta",
+    manual:     "abierta desde el dashboard",
+};
+
+// "2026-12-01 18:30:05" -> segundos que han pasado desde entonces
+function segundosDesde(texto) {
+    const fecha = new Date(texto.replace(" ", "T"));
+    return Math.max(0, Math.round((Date.now() - fecha.getTime()) / 1000));
+}
+
+function haceCuanto(texto) {
+    const s = segundosDesde(texto);
+    if (s < 60) return "hace " + s + " s";
+    if (s < 3600) return "hace " + Math.floor(s / 60) + " min";
+    return texto.split(" ")[1];
+}
+
+function ponerEstado(elemento, texto, clases) {
+    elemento.textContent = texto;
+    elemento.className = "estado puerta-estado " + clases;
+}
+
+function mostrarPuerta(datos) {
+    const elEstado = document.getElementById("puerta-estado");
+    const elQuien = document.getElementById("puerta-quien");
+    const elNota = document.getElementById("puerta-nota");
+    const puerta = datos.puerta;
+    const acceso = datos.ultimo_acceso;
+
+    elQuien.textContent = "";
+
+    if (!datos.broker_conectado) {
+        ponerEstado(elEstado, "Sin conexión", "estado-gris");
+        elNota.textContent = "El servidor no está conectado a Mosquitto.";
+        return;
+    }
+    if (!datos.esp32_en_linea) {
+        ponerEstado(elEstado, "ESP32 desconectado", "estado-gris");
+        elNota.textContent = "No se sabe el estado real de la puerta.";
+        return;
+    }
+    if (!puerta) {
+        ponerEstado(elEstado, "Sin datos", "estado-gris");
+        elNota.textContent = "El ESP32 aún no ha reportado la puerta (¿firmware 1.6?).";
+        return;
+    }
+
+    const info = ESTADOS_PUERTA[puerta.estado] ||
+                 { texto: puerta.estado, clase: "estado-gris" };
+
+    if (puerta.fija && puerta.estado === "abierta") {
+        ponerEstado(elEstado, "Abierta (fija)", "estado-lila");
+        elQuien.textContent = "Modo manual desde el dashboard";
+        elNota.textContent = "Presiona «Volver a modo normal» para cerrarla.";
+        return;
+    }
+
+    ponerEstado(elEstado, info.texto, info.clase);
+
+    // ¿Quién está entrando? La última tarjeta permitida, si fue hace poco
+    // y la puerta se está moviendo o está abierta.
+    const enMovimiento = ["abriendo", "abierta", "cerrando", "obstruida"].includes(puerta.estado);
+    if (enMovimiento && puerta.perfil !== "manual" && acceso &&
+            acceso.resultado === "permitido" && segundosDesde(acceso.hora) < 60) {
+        elQuien.textContent = "Entrando: " + acceso.nombre +
+                              (acceso.rol ? " (" + acceso.rol + ")" : "");
+    }
+
+    const perfil = PERFILES[puerta.perfil];
+    elNota.textContent = (perfil ? "Perfil " + perfil + " · " : "") +
+                         "actualizado " + haceCuanto(puerta.recibido);
+}
+
+function mostrarAcceso(acceso) {
+    const elNombre = document.getElementById("acceso-nombre");
+    const elResultado = document.getElementById("acceso-resultado");
+    const elNota = document.getElementById("acceso-nota");
+
+    if (!acceso) {
+        elNombre.textContent = "—";
+        ponerEstado(elResultado, "Sin lecturas", "estado-gris");
+        elNota.textContent = "Aún no se ha pasado ninguna tarjeta desde que arrancó el servidor.";
+        return;
+    }
+
+    elNombre.textContent = acceso.nombre || "Tarjeta no registrada";
+
+    if (acceso.resultado === "permitido") {
+        ponerEstado(elResultado, "Acceso permitido", "estado-verde");
+        elNota.textContent = (acceso.rol || "") + " · UID " + acceso.uid +
+                             " · " + haceCuanto(acceso.hora);
+    } else {
+        ponerEstado(elResultado, "Acceso denegado", "estado-rojo");
+        elNota.textContent = (acceso.motivo || "Denegado") + " · UID " + acceso.uid +
+                             " · " + haceCuanto(acceso.hora);
+    }
+}
+
+async function actualizarEnVivo() {
+    try {
+        const respuesta = await fetch("{{ url_for('api_estado') }}", { cache: "no-store" });
+        const datos = await respuesta.json();
+        mostrarPuerta(datos);
+        mostrarAcceso(datos.ultimo_acceso);
+    } catch (error) {
+        ponerEstado(document.getElementById("puerta-estado"), "Servidor apagado", "estado-gris");
+        document.getElementById("puerta-nota").textContent =
+            "No responde el servidor Flask (¿cerraste la ventana negra?).";
+    }
+}
+
+actualizarEnVivo();
+setInterval(actualizarEnVivo, 1000);
+</script>
+{% endblock %}

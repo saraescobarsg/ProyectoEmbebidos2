@@ -1,0 +1,8 @@
+Archivos para PROBAR MANUALMENTE la comunicación MQTT sin el ESP32.
+
+Cada archivo es un mensaje igual al que enviará el ESP32, pero con
+"origen": "prueba". Por eso esas lecturas quedan marcadas como PRUEBA
+en el historial y se borran con:  python datos_demo.py borrar
+
+  lectura_salome.json       -> UID de la tarjeta de Salomé (B3 8C 53 91)
+  lectura_desconocida.json  -> UID que no está registrado (11 22 33 44)

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block titulo %}Usuarios{% endblock %}
+{% block encabezado %}Administración de usuarios{% endblock %}
+
+{% block contenido %}
+<p class="subtitulo">Registro de usuarios y sus tarjetas RFID.</p>
+
+<div class="dos-columnas">
+
+    <!-- ===== Formulario de registro ===== -->
+    <div class="panel">
+        <h2>Registrar usuario</h2>
+        <form method="post" action="{{ url_for('usuario_nuevo') }}" class="formulario">
+            <label>
+                Nombre completo
+                <input type="text" name="nombre" required minlength="3"
+                       value="{{ form.nombre or '' }}" placeholder="Ej: Ana María Pérez">
+            </label>
+
+            <label>
+                UID de la tarjeta
+                <input type="text" name="uid" required
+                       value="{{ form.uid or '' }}" placeholder="Ej: A1 B2 C3 D4">
+                <small>8, 14 o 20 caracteres hexadecimales. Espacios y ":" se ignoran.</small>
+            </label>
+
+            <label>
+                Rol
+                <select name="rol" required>
+                    <option value="">Selecciona…</option>
+                    {% for rol in roles %}
+                    <option value="{{ rol }}" {{ 'selected' if form.rol == rol }}>{{ rol }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            <button type="submit" class="btn btn-primario">Registrar</button>
+        </form>
+    </div>
+
+    <!-- ===== Tabla de usuarios ===== -->
+    <div class="panel">
+        <h2>Usuarios registrados ({{ usuarios|length }})</h2>
+
+        {% if usuarios %}
+        <div class="tabla-contenedor">
+            <table class="tabla">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>UID</th>
+                        <th>Rol</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in usuarios %}
+                    <tr>
+                        <td>{{ u.nombre }}</td>
+                        <td class="mono">{{ u.uid|uid_formato }}</td>
+                        <td>{{ u.rol }}</td>
+                        <td>
+                            {% if u.activo %}
+                            <span class="estado estado-verde">Activo</span>
+                            {% else %}
+                            <span class="estado estado-gris">Inactivo</span>
+                            {% endif %}
+                        </td>
+                        <td class="acciones">
+                            <a href="{{ url_for('usuario_editar', usuario_id=u.id) }}"
+                               class="btn btn-chico">Editar</a>
+
+                            <!-- Cambiar datos se hace con POST (formulario), nunca con un enlace -->
+                            <form method="post" action="{{ url_for('usuario_estado', usuario_id=u.id) }}">
+                                <button type="submit" class="btn btn-chico">
+                                    {{ 'Desactivar' if u.activo else 'Activar' }}
+                                </button>
+                            </form>
+
+                            <form method="post" action="{{ url_for('usuario_eliminar', usuario_id=u.id) }}"
+                                  data-confirmar="¿Eliminar a {{ u.nombre }}? Esta acción no se puede deshacer.">
+                                <button type="submit" class="btn btn-chico btn-peligro">Eliminar</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="vacio">Todavía no hay usuarios registrados. Usa el formulario para agregar el primero.</p>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

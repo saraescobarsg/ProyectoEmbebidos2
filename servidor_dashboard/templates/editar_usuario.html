@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Editar usuario{% endblock %}
+{% block encabezado %}Editar usuario{% endblock %}
+
+{% block contenido %}
+<p class="subtitulo">Modificando a <strong>{{ usuario.nombre }}</strong>.</p>
+
+<div class="panel panel-angosto">
+    <form method="post" class="formulario">
+        <label>
+            Nombre completo
+            <input type="text" name="nombre" required minlength="3" value="{{ form.nombre }}">
+        </label>
+
+        <label>
+            UID de la tarjeta
+            <input type="text" name="uid" required value="{{ form.uid|uid_formato }}">
+            <small>8, 14 o 20 caracteres hexadecimales.</small>
+        </label>
+
+        <label>
+            Rol
+            <select name="rol" required>
+                {% for rol in roles %}
+                <option value="{{ rol }}" {{ 'selected' if form.rol == rol }}>{{ rol }}</option>
+                {% endfor %}
+            </select>
+        </label>
+
+        <div class="fila-botones">
+            <button type="submit" class="btn btn-primario">Guardar cambios</button>
+            <a href="{{ url_for('usuarios') }}" class="btn">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

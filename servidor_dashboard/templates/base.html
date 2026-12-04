@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!--
+  base.html - Plantilla común a todas las páginas.
+  Contiene el menú lateral y el encabezado. Las demás páginas "heredan"
+  de esta y solo rellenan el bloque llamado "contenido".
+  (Ojo: Jinja también lee las etiquetas que hay dentro de los comentarios
+  HTML, por eso aquí no escribimos la etiqueta completa.)
+-->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block titulo %}Dashboard{% endblock %} · Control de Acceso RFID</title>
+    <!-- url_for genera la ruta correcta al archivo dentro de /static -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+</head>
+<!-- data-autorecarga: segundos entre recargas (vacío = no recargar). Lo define cada página. -->
+<body data-autorecarga="{% block autorecarga %}{% endblock %}">
+
+    <!-- ===== Menú lateral ===== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-marca">
+            <span class="marca-icono">RF</span>
+            <div>
+                <strong>Acceso RFID</strong>
+                <small>ESP32 · RC522</small>
+            </div>
+        </div>
+
+        <!--
+          request.endpoint es el nombre de la función de la ruta actual
+          (por ejemplo "usuarios"). Lo usamos para resaltar el enlace activo.
+        -->
+        <nav class="menu">
+            <a href="{{ url_for('inicio') }}"
+               class="{{ 'activo' if request.endpoint == 'inicio' }}">Inicio</a>
+            <a href="{{ url_for('usuarios') }}"
+               class="{{ 'activo' if request.endpoint == 'usuarios' }}">Usuarios</a>
+            <a href="{{ url_for('historial') }}"
+               class="{{ 'activo' if request.endpoint == 'historial' }}">Historial de accesos</a>
+            <a href="{{ url_for('configuracion') }}"
+               class="{{ 'activo' if request.endpoint == 'configuracion' }}">Configuración</a>
+        </nav>
+
+        <div class="sidebar-pie">Sistemas Embebidos II</div>
+    </aside>
+
+    <!-- Capa oscura que aparece detrás del menú en celulares -->
+    <div class="fondo-menu" id="fondo-menu"></div>
+
+    <!-- ===== Contenido principal ===== -->
+    <main class="contenido">
+        <header class="encabezado">
+            <!-- Botón de menú: solo visible en pantallas pequeñas -->
+            <button class="btn-menu" id="btn-menu" aria-label="Abrir menú">&#9776;</button>
+            <h1>{% block encabezado %}{% endblock %}</h1>
+        </header>
+
+        <section class="pagina">
+            <!-- Mensajes "flash" que envía app.py (éxito o error) -->
+            {% with mensajes = get_flashed_messages(with_categories=true) %}
+                {% for categoria, mensaje in mensajes %}
+                <div class="alerta alerta-{{ categoria }}">{{ mensaje }}</div>
+                {% endfor %}
+            {% endwith %}
+
+            {% block contenido %}{% endblock %}
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

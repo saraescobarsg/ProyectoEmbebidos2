@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block titulo %}Historial{% endblock %}
+{% block encabezado %}Historial de accesos{% endblock %}
+{% block autorecarga %}10{% endblock %}
+
+{% block contenido %}
+<p class="subtitulo">Registro de cada lectura de tarjeta en el lector.</p>
+
+<!-- ===== Filtros (se envían por GET, quedan en la URL) ===== -->
+<form method="get" class="panel filtros">
+    <label>
+        Usuario o UID
+        <input type="text" name="usuario" value="{{ filtros.usuario }}" placeholder="Nombre o UID">
+    </label>
+    <label>
+        Desde
+        <input type="date" name="desde" value="{{ filtros.desde }}">
+    </label>
+    <label>
+        Hasta
+        <input type="date" name="hasta" value="{{ filtros.hasta }}">
+    </label>
+    <label>
+        Resultado
+        <select name="resultado">
+            <option value="">Todos</option>
+            <option value="permitido" {{ 'selected' if filtros.resultado == 'permitido' }}>Permitido</option>
+            <option value="denegado" {{ 'selected' if filtros.resultado == 'denegado' }}>Denegado</option>
+        </select>
+    </label>
+    <div class="fila-botones">
+        <button type="submit" class="btn btn-primario">Filtrar</button>
+        {% if hay_filtros %}
+        <a href="{{ url_for('historial') }}" class="btn">Limpiar</a>
+        {% endif %}
+    </div>
+</form>
+
+<!-- ===== Tabla de accesos ===== -->
+<div class="panel">
+    <h2>
+        {{ accesos|length }} {{ 'registro' if accesos|length == 1 else 'registros' }}
+        {% if hay_filtros %}<small class="tarjeta-nota">(filtrados)</small>{% endif %}
+    </h2>
+
+    {% if accesos %}
+    <div class="tabla-contenedor">
+        <table class="tabla">
+            <thead>
+                <tr>
+                    <th>Fecha y hora</th>
+                    <th>Usuario</th>
+                    <th>UID</th>
+                    <th>Resultado</th>
+                    <th>Motivo</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in accesos %}
+                <tr>
+                    <td class="mono">{{ a.fecha_hora|fecha_formato }}</td>
+                    <td>
+                        {{ a.nombre_usuario or 'Desconocido' }}
+                        {% if a.origen == 'demo' %}<span class="etiqueta-demo">DEMO</span>{% endif %}
+                        {% if a.origen == 'prueba' %}<span class="etiqueta-demo">PRUEBA</span>{% endif %}
+                    </td>
+                    <td class="mono">{{ a.uid|uid_formato }}</td>
+                    <td>
+                        {% if a.resultado == 'permitido' %}
+                        <span class="estado estado-verde">Permitido</span>
+                        {% else %}
+                        <span class="estado estado-rojo">Denegado</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ a.motivo or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% elif hay_filtros %}
+    <p class="vacio">Ningún acceso coincide con los filtros.</p>
+    {% else %}
+    <p class="vacio">
+        Aún no hay accesos registrados. Aparecerán aquí cuando el ESP32 envíe
+        lecturas (etapa 2 y 3).
+    </p>
+    {% endif %}
+</div>
+{% endblock %}

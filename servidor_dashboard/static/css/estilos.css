@@ -1,0 +1,442 @@
+/* ==========================================================================
+   estilos.css - Diseño del dashboard
+   Fondo blanco, tonos lila/ciruela, menú lateral, adaptable a celulares.
+   ========================================================================== */
+
+/* ---------- Variables de color (cámbialas aquí y se aplican en todo) ---------- */
+:root {
+    --barra:       #A860A7;     /* fondo del menú lateral (color elegido) */
+    --primario:    #6E2F6D;     /* ciruela oscuro: combina con la barra */
+    --primario-oscuro: #4A1F49; /* títulos y números */
+    --primario-claro: #F6EDF6;  /* fondos suaves (lila muy claro) */
+    --texto:       #1f2937;
+    --texto-suave: #6b7280;
+    --borde:       #e5e7eb;
+    --fondo:       #ffffff;
+    --fondo-gris:  #faf7fa;
+    --verde:       #15803d;
+    --rojo:        #b91c1c;
+    --ancho-menu:  240px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--texto);
+    background: var(--fondo-gris);
+}
+
+/* ---------- Menú lateral ---------- */
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--ancho-menu);
+    height: 100vh;
+    background: var(--barra);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    z-index: 20;
+    transition: transform 0.25s ease;
+}
+
+.sidebar-marca {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 22px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.sidebar-marca small {
+    display: block;
+    color: #F3E3F3;
+    font-size: 12px;
+}
+
+.marca-icono {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: var(--primario);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+}
+
+.menu {
+    display: flex;
+    flex-direction: column;
+    padding: 16px 12px;
+    gap: 4px;
+    flex: 1;
+}
+
+.menu a {
+    color: #ffffff;
+    text-decoration: none;
+    padding: 11px 14px;
+    border-radius: 8px;
+    font-size: 15px;
+}
+
+.menu a:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.menu a.activo { background: var(--primario); color: #fff; }
+
+.sidebar-pie {
+    padding: 16px 20px;
+    font-size: 12px;
+    color: #F3E3F3;
+}
+
+/* ---------- Contenido principal ---------- */
+.contenido {
+    margin-left: var(--ancho-menu);
+    min-height: 100vh;
+}
+
+.encabezado {
+    background: var(--fondo);
+    border-bottom: 1px solid var(--borde);
+    padding: 18px 28px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.encabezado h1 {
+    margin: 0;
+    font-size: 21px;
+    color: var(--primario-oscuro);
+}
+
+.btn-menu {
+    display: none;              /* oculto en computador */
+    font-size: 22px;
+    background: none;
+    border: 1px solid var(--borde);
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+    color: var(--primario-oscuro);
+}
+
+.pagina { padding: 24px 28px; }
+
+.subtitulo {
+    margin: 0 0 20px;
+    color: var(--texto-suave);
+}
+
+/* ---------- Tarjetas de resumen ---------- */
+.tarjetas {
+    display: grid;
+    /* Se acomodan solas: tantas columnas como quepan de mínimo 200px */
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+}
+
+.tarjeta {
+    background: var(--fondo);
+    border: 1px solid var(--borde);
+    border-top: 3px solid var(--primario);
+    border-radius: 10px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tarjeta-titulo { font-size: 14px; color: var(--texto-suave); }
+.tarjeta-valor  { font-size: 30px; font-weight: 700; color: var(--primario-oscuro); }
+.tarjeta-nota   { font-size: 12px; color: var(--texto-suave); }
+
+/* ---------- Etiquetas de estado ---------- */
+.estado {
+    display: inline-block;
+    width: fit-content;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.estado-gris  { background: #eef0f3; color: #4b5563; }
+.estado-verde { background: #dcfce7; color: var(--verde); }
+.estado-rojo  { background: #fee2e2; color: var(--rojo); }
+
+/* ---------- Paneles ---------- */
+.panel {
+    background: var(--fondo);
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    padding: 20px;
+}
+
+.panel h2 {
+    margin-top: 0;
+    font-size: 17px;
+    color: var(--primario-oscuro);
+}
+
+.panel-vacio {
+    border-style: dashed;
+    background: var(--primario-claro);
+    color: var(--primario-oscuro);
+}
+
+/* ---------- Capa detrás del menú (solo celular) ---------- */
+.fondo-menu {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 10;
+}
+
+/* ==========================================================================
+   Pantallas pequeñas (celulares y tablets): menos de 800px de ancho
+   El menú se esconde a la izquierda y se abre con el botón ☰.
+   ========================================================================== */
+@media (max-width: 800px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.abierto { transform: translateX(0); }
+    .fondo-menu.visible { display: block; }
+
+    .contenido { margin-left: 0; }
+    .btn-menu  { display: inline-block; }
+    .encabezado { padding: 14px 16px; }
+    .pagina     { padding: 18px 16px; }
+}
+
+/* ==========================================================================
+   Paso 1.2 - Formularios, botones, tablas y avisos
+   ========================================================================== */
+
+/* Formulario a la izquierda y tabla a la derecha; en celular, uno debajo del otro */
+.dos-columnas {
+    display: grid;
+    grid-template-columns: minmax(260px, 340px) 1fr;
+    gap: 20px;
+    align-items: start;
+}
+
+.panel-angosto { max-width: 480px; }
+
+/* ---------- Formularios ---------- */
+.formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.formulario label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.formulario small {
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--texto-suave);
+}
+
+.formulario input,
+.formulario select {
+    font: inherit;
+    font-weight: 400;
+    padding: 9px 11px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    background: var(--fondo);
+}
+
+.formulario input:focus,
+.formulario select:focus {
+    outline: 2px solid var(--barra);
+    border-color: transparent;
+}
+
+.fila-botones { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ---------- Botones ---------- */
+.btn {
+    font: inherit;
+    font-size: 14px;
+    padding: 9px 16px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    background: var(--fondo);
+    color: var(--texto);
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+}
+.btn:hover { background: var(--primario-claro); }
+
+.btn-primario {
+    background: var(--primario);
+    border-color: var(--primario);
+    color: #fff;
+}
+.btn-primario:hover { background: var(--primario-oscuro); }
+
+.btn-chico { padding: 5px 10px; font-size: 13px; }
+
+.btn-peligro { color: var(--rojo); }
+.btn-peligro:hover { background: #fee2e2; }
+
+/* ---------- Tablas ---------- */
+.tabla-contenedor { overflow-x: auto; }  /* en celular la tabla se desliza de lado */
+
+.tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.tabla th {
+    text-align: left;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--texto-suave);
+    padding: 10px;
+    border-bottom: 2px solid var(--borde);
+    white-space: nowrap;
+}
+
+.tabla td {
+    padding: 10px;
+    border-bottom: 1px solid var(--borde);
+    vertical-align: middle;
+}
+
+.tabla tr:hover td { background: var(--fondo-gris); }
+
+.mono { font-family: Consolas, "Courier New", monospace; white-space: nowrap; }
+
+.acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+.acciones form { margin: 0; }
+
+.vacio { color: var(--texto-suave); }
+
+/* ---------- Avisos (mensajes flash) ---------- */
+.alerta {
+    padding: 11px 14px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-size: 14px;
+}
+.alerta-exito { background: #dcfce7; color: var(--verde); }
+.alerta-error { background: #fee2e2; color: var(--rojo); }
+
+@media (max-width: 900px) {
+    .dos-columnas { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   Paso 1.3 - Historial: filtros y etiqueta DEMO
+   ========================================================================== */
+.filtros {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    align-items: end;
+    margin-bottom: 20px;
+}
+
+.filtros label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.filtros input,
+.filtros select {
+    font: inherit;
+    font-weight: 400;
+    padding: 9px 11px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    background: var(--fondo);
+}
+
+.etiqueta-demo {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.alerta-demo { background: #fef3c7; color: #92400e; }
+
+/* ==========================================================================
+   Etapa 2 - Configuración
+   ========================================================================== */
+.tarjetas-anchas { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+
+/* Lista de datos "etiqueta: valor" */
+.datos {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 10px 16px;
+    margin: 0;
+    font-size: 14px;
+}
+.datos dt { color: var(--texto-suave); }
+.datos dd { margin: 0; }
+
+/* ==========================================================================
+   Etapa 3 - Puerta en vivo (Inicio)
+   ========================================================================== */
+.panel-puerta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 20px;
+    margin-bottom: 20px;
+    border-top: 3px solid var(--primario);
+}
+
+.puerta-bloque {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.puerta-bloque form { margin: 0; }
+
+.puerta-estado { font-size: 18px; padding: 6px 14px; }
+.puerta-quien  { font-size: 17px; font-weight: 600; color: var(--primario-oscuro); min-height: 1.2em; }
+
+.btn-ancho { width: 100%; }
+
+.estado-azul     { background: #dbeafe; color: #1d4ed8; }
+.estado-amarillo { background: #fef3c7; color: #92400e; }
+.estado-lila     { background: var(--primario-claro); color: var(--primario); outline: 2px solid var(--barra); }
+
+/* Parpadeo suave mientras el motor se mueve */
+.estado-mov { animation: latido 1s ease-in-out infinite; }
+@keyframes latido {
+    50% { opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .estado-mov { animation: none; }
+}
+
+code {
+    background: rgba(0, 0, 0, 0.06);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 13px;
+}

@@ -1,0 +1,79 @@
+# Opciones que aparecen en el menú de configuración (menuconfig)
+# bajo "Control de acceso RFID". Así no hay que escribir la red ni
+# la IP del broker dentro del código.
+menu "Control de acceso RFID"
+
+    config WIFI_SSID
+        string "Nombre de la red Wi-Fi (SSID)"
+        default "mi_red"
+        help
+            Nombre exacto del hotspot o red Wi-Fi de 2.4 GHz.
+
+    config WIFI_PASSWORD
+        string "Contrasena del Wi-Fi"
+        default ""
+        help
+            Se guarda en el archivo sdkconfig. No compartas ese archivo.
+
+    config MQTT_BROKER_URI
+        string "Direccion del broker MQTT (con TLS)"
+        default "mqtts://172.20.10.3:8883"
+        help
+            IP del PC donde corre Mosquitto, con mqtts:// y puerto 8883
+            (cifrado TLS). Si la IP cambia, revisala en la pagina
+            Configuracion del dashboard.
+
+    config MQTT_TLS_NOMBRE
+        string "Nombre del certificado del broker"
+        default "mosquitto-pc"
+        help
+            El ESP32 solo se conecta si el certificado de Mosquitto tiene
+            este nombre y esta firmado por main/certs/ca.crt. Asi la
+            verificacion no depende de la IP del PC.
+
+    config ZONA_HORARIA
+        string "Zona horaria (formato POSIX)"
+        default "<-05>5"
+        help
+            Para la hora del registro local. "<-05>5" = UTC-5
+            (Colombia, Peru, Ecuador). Mexico centro: "CST6".
+
+    config DISPOSITIVO_NOMBRE
+        string "Nombre de este dispositivo"
+        default "esp32s3-puerta1"
+
+    config LED_RGB_GPIO
+        int "Pin del LED RGB de la placa"
+        default 48
+        help
+            ESP32-S3-DevKitC-1 v1.0 y la mayoria de clones: 48.
+            ESP32-S3-DevKitC-1 v1.1: 38.
+
+    config MOTOR_PULSOS_APERTURA
+        int "Pulsos del encoder para abrir la puerta"
+        default 1500
+        range 50 30000
+        help
+            Cuantos pulsos del encoder hay entre "cerrada" y "abierta".
+            Para medirlo: mira en el monitor la linea "Motor: ... pulsos"
+            despues de una apertura y ajusta este numero hasta que la
+            puerta abra lo que quieres.
+
+    config MOTOR_VEL_MINIMA
+        int "Velocidad minima del motor (% de PWM)"
+        default 60
+        range 20 95
+        help
+            Por debajo de este % el motor no alcanza a girar. Todas las
+            velocidades (lento, medio, normal) se reparten entre este
+            valor y el 100 %. Si salen falsos "OBSTACULO" al cerrar
+            lento, subelo un poco (65, 70).
+
+    config MOTOR_INVERTIR
+        bool "Invertir el sentido del motor"
+        default n
+        help
+            Activalo si la puerta CIERRA cuando deberia ABRIR
+            (es lo mismo que intercambiar los cables rojo y blanco).
+
+endmenu

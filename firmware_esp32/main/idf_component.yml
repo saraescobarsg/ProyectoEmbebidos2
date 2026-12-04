@@ -1,0 +1,12 @@
+# Dependencias descargadas por el IDF Component Manager.
+# Desde ESP-IDF v6.0 el cliente MQTT ya no viene incluido en ESP-IDF:
+# se descarga como "espressif/mqtt". En v5.x ya viene incluido, por eso
+# la regla "if" solo lo descarga en v6.0 o superior.
+dependencies:
+  espressif/mqtt:
+    version: "*"
+    rules:
+      - if: "idf_version >=6.0"
+  # Controlador del LED RGB (WS2812) que viene en la placa
+  espressif/led_strip:
+    version: "^3.0.0"

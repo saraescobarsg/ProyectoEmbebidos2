@@ -1,0 +1,8 @@
+# Tabla de particiones del control de acceso (flash de 2 MB o mas)
+# Name,    Type, SubType, Offset,   Size,     Flags
+nvs,       data, nvs,     0x9000,   0x6000,
+phy_init,  data, phy,     0xf000,   0x1000,
+factory,   app,  factory, 0x10000,  0x1A0000,
+# Registro de lecturas de tarjetas (NVS: nivelacion de desgaste y
+# resistente a cortes de luz)
+registro,  data, nvs,     0x1B0000, 0x40000,

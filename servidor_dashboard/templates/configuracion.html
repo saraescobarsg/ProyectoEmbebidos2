@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block titulo %}Configuración{% endblock %}
+{% block encabezado %}Configuración{% endblock %}
+{% block autorecarga %}10{% endblock %}
+
+{% block contenido %}
+<p class="subtitulo">Estado del dispositivo y parámetros de comunicación. Se actualiza cada 10 segundos.</p>
+
+<div class="tarjetas tarjetas-anchas">
+
+    <!-- ===== Servidor MQTT ===== -->
+    <div class="panel">
+        <h2>Servidor MQTT</h2>
+        <dl class="datos">
+            <dt>Estado</dt>
+            <dd>
+                {% if mqtt.broker_conectado %}
+                <span class="estado estado-verde">Conectado</span>
+                {% else %}
+                <span class="estado estado-rojo">Desconectado</span>
+                {% endif %}
+            </dd>
+            <dt>Broker</dt>
+            <dd class="mono">{{ mqtt.broker_host or '—' }}:{{ mqtt.broker_puerto or '—' }}</dd>
+            <dt>Dirección para el ESP32</dt>
+            <dd class="mono">
+                {% if ip_pc %}mqtts://{{ ip_pc }}:8883 <small>(TLS)</small>
+                {% else %}Sin red{% endif %}
+            </dd>
+            <dt>Última lectura recibida</dt>
+            <dd>{{ mqtt.ultima_lectura|fecha_formato if mqtt.ultima_lectura else 'Ninguna desde que inició el servidor' }}</dd>
+        </dl>
+    </div>
+
+    <!-- ===== Dispositivo ESP32 (solo datos reportados por el propio ESP32) ===== -->
+    <div class="panel">
+        <h2>Dispositivo ESP32</h2>
+        {% set esp = mqtt.esp32 %}
+        {% if esp %}
+        <dl class="datos">
+            <dt>Estado</dt>
+            <dd>
+                {% if esp.estado == 'en_linea' %}
+                <span class="estado estado-verde">En línea</span>
+                {% else %}
+                <span class="estado estado-rojo">Desconectado</span>
+                {% endif %}
+            </dd>
+            <dt>Nombre</dt>      <dd>{{ esp.dispositivo or '—' }}</dd>
+            <dt>Dirección IP</dt><dd class="mono">{{ esp.ip or '—' }}</dd>
+            <dt>Firmware</dt>    <dd>{{ esp.firmware or '—' }}</dd>
+            <dt>Señal Wi-Fi</dt> <dd>{{ esp.rssi ~ ' dBm' if esp.rssi is not none else '—' }}</dd>
+            <dt>Último reporte</dt><dd>{{ esp.recibido|fecha_formato }}</dd>
+        </dl>
+        {% else %}
+        <p class="vacio">
+            Sin datos. El ESP32 todavía no ha enviado su estado
+            (se programa en la etapa 3).
+        </p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ===== Parámetros de comunicación ===== -->
+<div class="panel" style="margin-top: 16px;">
+    <h2>Parámetros de comunicación</h2>
+    <div class="tabla-contenedor">
+        <table class="tabla">
+            <thead>
+                <tr><th>Tópico</th><th>Dirección</th><th>Contenido (JSON)</th></tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="mono">{{ topicos.lectura }}</td>
+                    <td>ESP32 → Servidor</td>
+                    <td class="mono">{"uid": "B38C5391"}</td>
+                </tr>
+                <tr>
+                    <td class="mono">{{ topicos.respuesta }}</td>
+                    <td>Servidor → ESP32</td>
+                    <td class="mono">{"uid", "resultado", "nombre", "rol", "motivo"}</td>
+                </tr>
+                <tr>
+                    <td class="mono">{{ topicos.estado }}</td>
+                    <td>ESP32 → Servidor</td>
+                    <td class="mono">{"estado", "dispositivo", "ip", "firmware", "rssi"}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

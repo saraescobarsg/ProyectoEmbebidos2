@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puerta RFID · ESP32</title>
+<style>
+  :root { --lila:#A860A7; --ciruela:#6E2F6D; --oscuro:#4A1F49; --claro:#F6EDF6;
+          --borde:#e5e7eb; --suave:#6b7280; --verde:#15803d; --rojo:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",Roboto,Arial,sans-serif; background:#faf7fa; color:#1f2937; }
+  header { background:var(--lila); color:#fff; padding:16px; }
+  header h1 { margin:0; font-size:20px; }
+  header small { color:#F3E3F3; }
+  main { max-width:960px; margin:0 auto; padding:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin-bottom:14px; }
+  .card { background:#fff; border:1px solid var(--borde); border-top:3px solid var(--ciruela);
+          border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:8px; }
+  .titulo { font-size:13px; color:var(--suave); }
+  .grande { font-size:18px; font-weight:600; color:var(--oscuro); }
+  .nota { font-size:12px; color:var(--suave); }
+  .chip { display:inline-block; width:fit-content; padding:5px 12px; border-radius:999px; font-weight:600; font-size:15px; }
+  .gris { background:#eef0f3; color:#4b5563; }  .verde { background:#dcfce7; color:var(--verde); }
+  .rojo { background:#fee2e2; color:var(--rojo); } .azul { background:#dbeafe; color:#1d4ed8; }
+  .amarillo { background:#fef3c7; color:#92400e; } .lila { background:var(--claro); color:var(--ciruela); outline:2px solid var(--lila); }
+  .mov { animation:latido 1s ease-in-out infinite; } @keyframes latido { 50% { opacity:.55; } }
+  @media (prefers-reduced-motion: reduce) { .mov { animation:none; } }
+  button { font:inherit; font-size:14px; padding:9px 14px; border-radius:8px; border:1px solid var(--borde);
+           background:#fff; cursor:pointer; width:100%; }
+  button.primario { background:var(--ciruela); border-color:var(--ciruela); color:#fff; }
+  dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 12px; margin:0; font-size:14px; }
+  dt { color:var(--suave); } dd { margin:0; overflow-wrap:anywhere; }
+  .tabla { overflow-x:auto; background:#fff; border:1px solid var(--borde); border-radius:10px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; font-size:12px; color:var(--suave); padding:10px; border-bottom:2px solid var(--borde); white-space:nowrap; }
+  td { padding:9px 10px; border-bottom:1px solid var(--borde); }
+  .mono { font-family:Consolas,monospace; white-space:nowrap; }
+  h2 { font-size:16px; color:var(--oscuro); margin:18px 0 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Control de acceso RFID</h1>
+  <small id="sub">Página servida por el propio ESP32</small>
+</header>
+<main>
+  <div class="grid">
+    <div class="card">
+      <span class="titulo">Puerta</span>
+      <span id="puerta" class="chip gris">Cargando...</span>
+      <span id="puerta-nota" class="nota"></span>
+    </div>
+    <div class="card">
+      <span class="titulo">Control manual</span>
+      <button class="primario" onclick="orden('mantener_abierta')">Abrir y mantener abierta</button>
+      <button onclick="orden('modo_normal')">Volver a modo normal (cerrar)</button>
+      <span id="orden-nota" class="nota"></span>
+    </div>
+    <div class="card">
+      <span class="titulo">Conexiones</span>
+      <dl>
+        <dt>Wi-Fi</dt><dd id="wifi">-</dd>
+        <dt>MQTT</dt><dd id="mqtt">-</dd>
+        <dt>Hora</dt><dd id="hora">-</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <span class="titulo">Equipo</span>
+      <dl>
+        <dt>Encendido</dt><dd id="encendido">-</dd>
+        <dt>Memoria libre</dt><dd id="memoria">-</dd>
+        <dt>Registro flash</dt><dd id="registro">-</dd>
+        <dt>IRQ del RC522</dt><dd id="irq">-</dd>
+      </dl>
+    </div>
+  </div>
+
+  <h2>Últimas lecturas guardadas en la flash del ESP32</h2>
+  <div class="tabla">
+    <table>
+      <thead><tr><th>#</th><th>Fecha</th><th>Resultado</th><th>Nombre</th><th>Detalle</th><th>UID</th></tr></thead>
+      <tbody id="filas"><tr><td colspan="6" class="nota">Cargando...</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+// Todo se escribe con textContent: un nombre raro no puede inyectar HTML.
+const ESTADOS = {
+  cerrada:["Cerrada","gris"], abriendo:["Abriendo...","azul mov"], abierta:["Abierta","verde"],
+  cerrando:["Cerrando...","amarillo mov"], obstruida:["¡Obstáculo! Reabriendo","rojo"],
+  detenida:["Detenida por obstáculo","rojo"], iniciando:["Calibrando...","azul mov"]
+};
+
+function duracion(s) {
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return (h ? h + " h " : "") + m + " min " + (s % 60) + " s";
+}
+function texto(id, valor) { document.getElementById(id).textContent = valor; }
+
+async function cargarEstado() {
+  try {
+    const d = await (await fetch("/api/estado", {cache:"no-store"})).json();
+    const p = d.puerta;
+    let [t, c] = ESTADOS[p.estado] || [p.estado, "gris"];
+    if (p.fija && p.estado === "abierta") { t = "Abierta (fija)"; c = "lila"; }
+    const el = document.getElementById("puerta");
+    el.textContent = t; el.className = "chip " + c;
+    texto("puerta-nota", "Perfil: " + p.perfil + " · posición " + p.posicion +
+          " · " + p.aperturas + " aperturas · " + p.obstaculos + " obstáculos");
+    texto("wifi", d.wifi.estado + " · " + d.wifi.ip + " · " + d.wifi.rssi + " dBm");
+    texto("mqtt", (d.mqtt.conectado ? "conectado" : "desconectado") +
+          (d.mqtt.tls ? " · TLS 🔒" : " · SIN cifrar"));
+    texto("hora", d.hora_sincronizada ? "sincronizada (SNTP)" : "sin sincronizar");
+    texto("encendido", duracion(d.encendido_s));
+    texto("memoria", Math.round(d.memoria_libre / 1024) + " KB (mín. " +
+          Math.round(d.memoria_minima / 1024) + " KB)");
+    texto("registro", d.registro.total + " lecturas · " + d.registro.pendientes + " por enviar");
+    texto("irq", d.rfid_interrupciones);
+    texto("sub", d.dispositivo + " · firmware " + d.firmware);
+  } catch (e) {
+    const el = document.getElementById("puerta");
+    el.textContent = "Sin conexión con el ESP32"; el.className = "chip gris";
+  }
+}
+
+async function cargarRegistros() {
+  try {
+    const lista = await (await fetch("/api/registros", {cache:"no-store"})).json();
+    const tbody = document.getElementById("filas");
+    tbody.replaceChildren();
+    if (lista.length === 0) {
+      const tr = tbody.insertRow(); const td = tr.insertCell();
+      td.colSpan = 6; td.className = "nota"; td.textContent = "Aún no hay lecturas guardadas.";
+      return;
+    }
+    for (const r of lista) {
+      const tr = tbody.insertRow();
+      tr.insertCell().textContent = r.seq;
+      tr.insertCell().textContent = r.fecha || ("sin hora (" + duracion(r.encendido_s) + " tras encender)");
+      const chip = document.createElement("span");
+      chip.className = "chip " + (r.resultado === "permitido" ? "verde" : "rojo");
+      chip.style.fontSize = "12px";
+      chip.textContent = r.resultado;
+      tr.insertCell().appendChild(chip);
+      tr.insertCell().textContent = r.nombre || "—";
+      tr.insertCell().textContent = r.detalle || "";
+      const uid = tr.insertCell(); uid.className = "mono"; uid.textContent = r.uid;
+    }
+  } catch (e) { /* se reintenta en la siguiente vuelta */ }
+}
+
+async function orden(accion) {
+  if (accion === "mantener_abierta" &&
+      !confirm("¿Abrir la puerta y dejarla abierta hasta volver a modo normal?")) return;
+  try {
+    const r = await fetch("/api/puerta?accion=" + accion, {method:"POST"});
+    texto("orden-nota", r.ok ? "Orden enviada." : "El ESP32 rechazó la orden.");
+  } catch (e) {
+    texto("orden-nota", "No se pudo enviar la orden.");
+  }
+  cargarEstado();
+}
+
+cargarEstado(); cargarRegistros();
+setInterval(cargarEstado, 1000);
+setInterval(cargarRegistros, 5000);
+</script>
+</body>
+</html>
